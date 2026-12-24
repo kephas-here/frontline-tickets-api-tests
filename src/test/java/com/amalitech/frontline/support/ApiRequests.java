@@ -1,5 +1,6 @@
 package com.amalitech.frontline.support;
 
+import static io.restassured.config.HttpClientConfig.httpClientConfig;
 import static io.restassured.config.JsonConfig.jsonConfig;
 
 import io.qameta.allure.restassured.AllureRestAssured;
@@ -17,6 +18,8 @@ public final class ApiRequests {
   // No record ever gets this id, because the API numbers records from 1 and keeps them in memory.
   public static final long UNKNOWN_ID = 999_999_999L;
 
+  private static final int HTTP_TIMEOUT_MILLIS = 10_000;
+  // Read once, because a whole run tests one API.
   private static final String BASE_URL =
       System.getenv().getOrDefault("BASE_URL", "http://localhost:8080");
 
@@ -41,7 +44,7 @@ public final class ApiRequests {
   }
 
   /** For requests sent from other threads, where Allure has no running test to attach to. */
-  public static RequestSpecification unreportedPurchase(
+  public static RequestSpecification purchaseFromOtherThread(
       TicketType ticketType, String idempotencyKey) {
     return unreportedJson()
         .addPathParam("eventId", ticketType.eventId())
@@ -60,6 +63,10 @@ public final class ApiRequests {
         .setContentType(ContentType.JSON)
         .setConfig(
             RestAssured.config()
-                .jsonConfig(jsonConfig().numberReturnType(NumberReturnType.BIG_DECIMAL)));
+                .jsonConfig(jsonConfig().numberReturnType(NumberReturnType.BIG_DECIMAL))
+                .httpClient(
+                    httpClientConfig()
+                        .setParam("http.connection.timeout", HTTP_TIMEOUT_MILLIS)
+                        .setParam("http.socket.timeout", HTTP_TIMEOUT_MILLIS)));
   }
 }

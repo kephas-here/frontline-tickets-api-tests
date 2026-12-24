@@ -53,6 +53,8 @@ Needs JDK 21 or newer and Maven 3.9.
 
 The report is written to `target/allure-report/index.html`, even when tests fail. If every test fails with "Connection refused", the API is not running.
 
+While working on other tests, leave out the slower race tests with `mvn clean verify -DexcludedGroups=race`. The pipeline always runs them.
+
 To test an API at another address, set `BASE_URL` first.
 
 Bash:

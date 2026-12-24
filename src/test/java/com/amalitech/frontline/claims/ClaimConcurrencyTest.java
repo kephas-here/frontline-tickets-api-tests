@@ -1,7 +1,7 @@
 package com.amalitech.frontline.claims;
 
 import static com.amalitech.frontline.support.ApiRequests.newKey;
-import static com.amalitech.frontline.support.ApiRequests.unreportedPurchase;
+import static com.amalitech.frontline.support.ApiRequests.purchaseFromOtherThread;
 import static io.restassured.RestAssured.given;
 import static java.util.stream.Collectors.counting;
 import static java.util.stream.Collectors.groupingBy;
@@ -23,16 +23,20 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@Tag("race")
 @Feature("Claims at the same moment")
 class ClaimConcurrencyTest {
 
   private static final int REQUEST_COUNT = 20;
+  private static final int RESPONSE_TIMEOUT_SECONDS = 30;
   // One round can miss a race: with the API lock removed, about 1 round in 6 oversold.
   private static final int ROUND_COUNT = 30;
 
@@ -83,7 +87,7 @@ class ClaimConcurrencyTest {
       }
       startSignal.countDown();
       for (Future<Response> response : pending) {
-        responses.add(response.get());
+        responses.add(response.get(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS));
       }
     }
     attachToReport(responses);
@@ -91,7 +95,7 @@ class ClaimConcurrencyTest {
   }
 
   private static Response claim(TicketType ticketType, String key) {
-    return given(unreportedPurchase(ticketType, key))
+    return given(purchaseFromOtherThread(ticketType, key))
         .body(Buyer.AMA)
         .when()
         .post(ApiPaths.CLAIMS);
