@@ -77,7 +77,8 @@ class ClaimFetchTest {
         .spec(badRequest("Invalid value for 'claimId'"));
   }
 
-  @ParameterizedTest(name = "TC-CL-22: {0} on a claim is refused")
+  @ParameterizedTest(name = "{0} on a claim is refused")
+  @DisplayName("TC-CL-22:")
   @EnumSource(
       value = Method.class,
       names = {"PUT", "DELETE"})

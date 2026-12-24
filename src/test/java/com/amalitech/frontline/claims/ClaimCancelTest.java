@@ -23,6 +23,9 @@ import io.qameta.allure.Feature;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @Feature("Cancelling a claim")
 class ClaimCancelTest {
@@ -93,14 +96,16 @@ class ClaimCancelTest {
         .spec(issuedClaim(ticketType, Buyer.AMA));
   }
 
-  @Test
-  @DisplayName("TC-CA-04: Cancelling with an invalid email is refused")
-  void invalidEmailIsRefused() {
+  @ParameterizedTest(name = "Cancelling with the email {0} is refused")
+  @DisplayName("TC-CA-04:")
+  @NullAndEmptySource
+  @ValueSource(strings = "nope")
+  void invalidEmailIsRefused(String invalidEmail) {
     TicketType ticketType = ticketSales.open(10);
     Claim issued = Purchases.issue(ticketType);
 
     given(forClaim(ticketType, issued.id()))
-        .body(new CancelRequest("nope"))
+        .body(new CancelRequest(invalidEmail))
         .when()
         .post(ApiPaths.CANCEL_CLAIM)
         .then()

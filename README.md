@@ -16,7 +16,7 @@ Automated tests for the ticket-claiming API in [kephas-here/frontline-tickets](h
 
 The first three were added in the Spring Web Fundamentals lab and are the focus. The other two are included because capacity and removal decide whether a claim can succeed. The remaining event and ticket type endpoints are used only to set up data and confirm changes.
 
-[docs/TEST_PLAN.md](docs/TEST_PLAN.md) lists all 34 test cases with their data and expected results. They run as 35 tests, because TC-CL-22 runs once for PUT and once for DELETE.
+[docs/TEST_PLAN.md](docs/TEST_PLAN.md) lists all 34 test cases with their data and expected results. They run as 42 tests, because TC-CL-13, TC-CL-22 and TC-CA-04 repeat with different inputs.
 
 ## The two most important tests
 
@@ -48,7 +48,7 @@ Needs JDK 21 or newer and Maven 3.9.
 2. In a second terminal, run the tests from this folder:
 
    ```bash
-   mvn verify
+   mvn clean verify
    ```
 
 The report is written to `target/allure-report/index.html`, even when tests fail. If every test fails with "Connection refused", the API is not running.
@@ -58,13 +58,13 @@ To test an API at another address, set `BASE_URL` first.
 Bash:
 
 ```bash
-BASE_URL=http://localhost:9090 mvn verify
+BASE_URL=http://localhost:9090 mvn clean verify
 ```
 
 PowerShell:
 
 ```powershell
-$env:BASE_URL = "http://localhost:9090"; mvn verify
+$env:BASE_URL = "http://localhost:9090"; mvn clean verify
 ```
 
 ### With Docker

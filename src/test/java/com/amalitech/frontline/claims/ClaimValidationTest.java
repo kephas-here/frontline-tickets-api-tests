@@ -7,15 +7,21 @@ import static com.amalitech.frontline.support.ApiRequests.forTicketType;
 import static com.amalitech.frontline.support.ApiRequests.newKey;
 import static com.amalitech.frontline.support.ApiRequests.purchase;
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.amalitech.frontline.support.ApiPaths;
 import com.amalitech.frontline.support.Buyer;
 import com.amalitech.frontline.support.TicketSales;
 import com.amalitech.frontline.support.TicketType;
 import io.qameta.allure.Feature;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @Feature("Invalid claim requests")
 class ClaimValidationTest {
@@ -72,17 +78,18 @@ class ClaimValidationTest {
         .spec(badRequest("Idempotency-Key must be at most 255 characters"));
   }
 
-  @Test
-  @DisplayName("TC-CL-13: An invalid buyer is refused with every invalid field named")
-  void invalidBuyerIsRefused() {
+  @ParameterizedTest(name = "A buyer with {0} is refused")
+  @DisplayName("TC-CL-13:")
+  @MethodSource("invalidBuyers")
+  void invalidBuyerIsRefused(Buyer invalidBuyer, String[] refusedFields) {
     TicketType ticketType = ticketSales.open(10);
 
     given(purchase(ticketType, newKey()))
-        .body(new Buyer("", "nope"))
+        .body(invalidBuyer)
         .when()
         .post(ApiPaths.CLAIMS)
         .then()
-        .spec(invalidFields("buyerName", "buyerEmail"));
+        .spec(invalidFields(refusedFields));
   }
 
   @Test
@@ -118,6 +125,21 @@ class ClaimValidationTest {
         .post(ApiPaths.CLAIMS)
         .then()
         .spec(badRequest("Request body is missing or not valid JSON"));
+  }
+
+  private static Stream<Arguments> invalidBuyers() {
+    String name = Buyer.AMA.buyerName();
+    String email = Buyer.AMA.buyerEmail();
+    String[] nameOnly = {"buyerName"};
+    String[] emailOnly = {"buyerEmail"};
+    String[] nameAndEmail = {"buyerName", "buyerEmail"};
+    return Stream.of(
+        arguments(named("a blank name", new Buyer("", email)), nameOnly),
+        arguments(named("a null name", new Buyer(null, email)), nameOnly),
+        arguments(named("a blank email", new Buyer(name, "")), emailOnly),
+        arguments(named("a null email", new Buyer(name, null)), emailOnly),
+        arguments(named("a badly formed email", new Buyer(name, "nope")), emailOnly),
+        arguments(named("two invalid fields", new Buyer("", "nope")), nameAndEmail));
   }
 
   private static String padded(String start, int length) {

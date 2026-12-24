@@ -38,8 +38,8 @@ A test that never fails proves nothing. I made each change below in a separate c
 
 | Fault | File | Original code | Changed to | Result |
 | --- | --- | --- | --- | --- |
-| Every retry is a new purchase | `ClaimController` | `idempotencyKey, request)` | `idempotencyKey + System.nanoTime(), request)` | 9 of 35 tests failed |
-| No sold-out check | `ClaimService.hasCapacityRemaining` | `claims.countIssued(...) < ticketType.getCapacity()` | `true` | 5 of 35 tests failed |
+| Every retry is a new purchase | `ClaimController` | `idempotencyKey, request)` | `idempotencyKey + System.nanoTime(), request)` | 9 of 42 tests failed |
+| No sold-out check | `ClaimService.hasCapacityRemaining` | `claims.countIssued(...) < ticketType.getCapacity()` | `true` | 5 of 42 tests failed |
 | No lock | `ClaimService`, both uses | `synchronized (lockFor(ticketTypeId))` | `synchronized (new Object())` | TC-CL-05 failed in 5 runs out of 5 |
 
 ## How responses are checked

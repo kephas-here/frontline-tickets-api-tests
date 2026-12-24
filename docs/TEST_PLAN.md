@@ -70,6 +70,8 @@ Unless a row says otherwise, requests send `Content-Type: application/json` and 
 
 The response schemas in the OpenAPI spec mark no field as required, so an empty `{}` would pass a schema check. That is why the tests check each field directly.
 
+Three cases run once per variation, so the 34 cases below run as 42 tests: TC-CL-13 (6 variations), TC-CL-22 (PUT and DELETE) and TC-CA-04 (3 variations).
+
 ## Test cases: claims
 
 | ID | Endpoint | Scenario | Type | Precondition | Request data | Expected result |
@@ -86,7 +88,7 @@ The response schemas in the OpenAPI spec mark no field as required, so an empty 
 | TC-CL-10 | POST `.../claims` | Key missing | Negative | Tickets available | No `Idempotency-Key` | 400 `Missing required header: Idempotency-Key` |
 | TC-CL-11 | POST `.../claims` | Key blank | Negative | Tickets available | Empty `Idempotency-Key` | 400 `Idempotency-Key must not be blank` |
 | TC-CL-12 | POST `.../claims` | Key length limit | Edge | Tickets available | Keys of 255 and 256 characters | 201, then 400 `Idempotency-Key must be at most 255 characters` |
-| TC-CL-13 | POST `.../claims` | Invalid buyer | Negative | Tickets available | Blank name, email `nope` | 400, `fields` names both |
+| TC-CL-13 | POST `.../claims` | Invalid buyer, 6 variations | Negative | Tickets available | Blank name; null name; blank email; null email; email `nope`; blank name with email `nope` | 400 each time, and `fields` names exactly the invalid fields |
 | TC-CL-14 | POST `.../claims` | Name length limit | Edge | Tickets available | Names of 100 and 101 characters | 201, then 400 with `fields` naming `buyerName` |
 | TC-CL-15 | POST `.../claims` | Unknown event | Negative | Event was deleted | valid buyer, new key | 404 `Event {id} not found` |
 | TC-CL-16 | POST `.../claims` | Unknown ticket type | Negative | Ticket type was deleted | valid buyer, new key | 404 `Ticket type {id} not found for event {eventId}` |
@@ -104,7 +106,7 @@ The response schemas in the OpenAPI spec mark no field as required, so an empty 
 | TC-CA-01 | POST `.../cancel` | Cancel gives the ticket back | Positive | Capacity 1, claim issued | Buyer's email | 200, outcome `CANCELLED`, `cancelledAt` set, and a new claim gets 201 |
 | TC-CA-02 | POST `.../cancel` | Cancel twice | Edge | Claim cancelled | Buyer's email | 200 with the same `cancelledAt` |
 | TC-CA-03 | POST `.../cancel` | Another person's email | Negative | Claim issued | `kofi@example.com` | 404 `Claim {id} not found`, and the claim is still `ISSUED` |
-| TC-CA-04 | POST `.../cancel` | Invalid email | Negative | Claim issued | `nope` | 400, `fields` names `buyerEmail` |
+| TC-CA-04 | POST `.../cancel` | Invalid email, 3 variations | Negative | Claim issued | Null; blank; `nope` | 400 each time, `fields` names `buyerEmail` |
 | TC-CA-05 | POST `.../cancel` | Unknown claim | Negative | No claim has this id | Id `999999999`, valid email | 404 `Claim 999999999 not found` |
 | TC-CA-06 | POST `.../claims` | Retry with a cancelled claim's key | Negative | Claimed with key A, then cancelled | Key A again | 409 `Claim {id} was cancelled, use a new Idempotency-Key to claim again` |
 
