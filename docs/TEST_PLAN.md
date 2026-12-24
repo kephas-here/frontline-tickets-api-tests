@@ -1,8 +1,8 @@
-# API test plan: Frontline Tickets claims
+# API test plan: Frontline Tickets
 
 ## Purpose
 
-Prove, on every push, that the Frontline Tickets API never issues two tickets for one purchase, never sells more tickets than a ticket type holds, and keeps its claim endpoints working as described.
+Prove, on every push, that the Frontline Tickets API never issues two tickets for one purchase, never sells more tickets than a ticket type holds, and keeps the endpoints in scope working as described.
 
 The API under test is [kephas-here/frontline-tickets](https://github.com/kephas-here/frontline-tickets). Its code is not changed or copied here. This plan was written against commit `277808d`.
 
@@ -17,21 +17,23 @@ TC-CL-04 and TC-CL-05 repeat both checks with 20 requests sent at the same momen
 
 ## Scope
 
-The three claim endpoints added in the Spring Web Fundamentals lab:
+The three claim endpoints added in the Spring Web Fundamentals lab, and two existing ticket type endpoints:
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | POST | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims` | Claim one ticket |
 | GET | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims/{claimId}` | Fetch one claim |
 | POST | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims/{claimId}/cancel` | Cancel a claim and give the ticket back |
+| PUT | `/api/events/{eventId}/ticket-types/{id}` | Change a ticket type |
+| DELETE | `/api/events/{eventId}/ticket-types/{id}` | Remove a ticket type |
 
-Claims have no PUT or DELETE. TC-CL-22 checks that both are refused.
+Claims have no PUT or DELETE, and TC-CL-22 checks that both are refused. Changing and removing a ticket type are included because they decide whether a claim can succeed: capacity sets when tickets sell out, and a removed ticket type cannot be claimed.
 
-The event and ticket type endpoints existed before the claim work and are not under test. The suite calls their POST and DELETE only to set up data.
+The other event and ticket type endpoints existed before the claim work and have no test cases of their own. The suite calls them only to set up data and to confirm a change.
 
 Capacity belongs to a ticket type, not to an event. In this plan, a "sold-out event" means an event whose ticket type has no tickets left.
 
-**Not covered:** the event and ticket type endpoints, load testing, behaviour after a restart (the API keeps its data in memory), more than one running copy of the API, and login (the API has none).
+**Not covered:** the event endpoints, listing, reading and adding ticket types, load testing, behaviour after a restart (the API keeps its data in memory), more than one running copy of the API, and login (the API has none).
 
 ## Tools
 
@@ -107,15 +109,28 @@ The response schemas in the OpenAPI spec mark no field as required, so an empty 
 
 Cancelling a sold-out refusal should give 409, but it is not in the list. The refusal response does not include the claim's id, so a client has no reliable way to find the record to cancel.
 
-## Where the OpenAPI spec and the claim endpoints disagree
+## Test cases: changing and removing a ticket type
+
+| ID | Endpoint | Scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-TT-01 | PUT `.../ticket-types/{id}` | Change a ticket type | Positive | Ticket type exists | `{"name":"VIP","price":40.00,"capacity":2}` | 200 with the new values, and a later GET returns them |
+| TC-TT-02 | PUT `.../ticket-types/{id}` | Raise the capacity after selling out | Edge | Capacity 1, one claim issued, next claim refused | Capacity 2 | 200, then one new claim gets 201 and the next gets 409 |
+| TC-TT-03 | PUT `.../ticket-types/{id}` | Values below the limits | Negative | Ticket type exists | Blank name, price -1, capacity 0 | 400, `fields` names all three, and the ticket type is unchanged |
+| TC-TT-04 | PUT `.../ticket-types/{id}` | Unknown ticket type | Negative | Ticket type was deleted | valid ticket type | 404 `Ticket type {id} not found for event {eventId}` |
+| TC-TT-05 | DELETE `.../ticket-types/{id}` | Remove a ticket type | Positive | Ticket type exists | None | 204 with no body, and a later GET returns 404 |
+| TC-TT-06 | DELETE `.../ticket-types/{id}` | Unknown ticket type | Negative | Ticket type was deleted | None | 404 `Ticket type {id} not found for event {eventId}` |
+
+## Where the OpenAPI spec and the API disagree
 
 Found by calling the running API at commit `277808d`. The spec served by the API is the same as its saved copy.
 
 | Spec says | API does | What the tests expect |
 | --- | --- | --- |
 | `cancelledAt` is always a string | It is null until the claim is cancelled | null, then a date and time |
+| Removing a ticket type returns 200 | It returns 204 with no body | 204 |
+| Changing or removing a ticket type has no error responses | Both return 404 for an unknown ticket type, and a change with invalid values returns 400, all with the `ApiError` body | 400 and 404 with that body |
 
-The API's behaviour is reasonable and the spec is incomplete, so the tests follow the behaviour. This is reported as a documentation defect for the API team, not fixed here.
+In each case the API's behaviour is reasonable and the spec is incomplete, so the tests follow the behaviour. These are reported as documentation defects for the API team, not fixed here.
 
 ## Pass and fail
 
