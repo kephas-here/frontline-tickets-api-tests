@@ -79,6 +79,17 @@ docker compose cp tests:/suite/target/allure-report ./allure-report
 
 The last command copies the report to `allure-report/index.html`.
 
+### With Postman
+
+The collection in [postman/](postman) covers the same endpoints with 19 requests, for exploring the API by hand. The pipeline does not run it.
+
+1. Start the API as described under "With Maven".
+2. In Postman, choose **Import** and select both files in the `postman` folder.
+3. Select the **Frontline Tickets local** environment. To use another address, change its `baseUrl`.
+4. Open the **Frontline Tickets claims** collection and choose **Run**. Keep the requests in order, because the first ones save the ids that later ones use.
+
+Each request checks the status and the response body, and its description names the matching test case.
+
 ## Pipeline
 
 [.github/workflows/api-tests.yml](.github/workflows/api-tests.yml) runs on every push, every night at 05:00 UTC, and on demand from the Actions tab. The nightly run is there because a change to the API does not trigger this repository.
@@ -115,6 +126,7 @@ docker-compose.yml                starts the API, then runs the tests against it
 Dockerfile                        packages the test suite
 docs/TEST_PLAN.md                 scope, test cases and expected results
 docs/RATIONALE.md                 the reasons behind the design
+postman/                          Postman collection and local environment
 pom.xml                           pinned library and plugin versions
 src/test/java/com/amalitech/frontline/
   claims/                         claiming, retrying, selling out, fetching and cancelling

@@ -39,7 +39,7 @@ Capacity belongs to a ticket type, not to an event. In this plan, a "sold-out ev
 
 | Tool | Used for |
 | --- | --- |
-| Postman | Exploring the endpoints and checking them by hand |
+| Postman | Exploring the endpoints and checking them by hand, with the collection in [postman/](../postman) |
 | REST Assured with JUnit, built by Maven | The automated suite |
 | Docker and GitHub Actions | Running the suite on every push |
 | Allure | The report for each run, including the actual result and pass or fail for each case |
