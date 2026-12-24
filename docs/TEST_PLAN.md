@@ -49,7 +49,7 @@ Capacity belongs to a ticket type, not to an event. In this plan, a "sold-out ev
 1. Start the API with `mvn spring-boot:run` in its own repository. It listens on `http://localhost:8080`.
 2. Each test creates its own event and ticket type, with the capacity it needs. No test relies on the sample events the API starts with, so tests can run in any order.
 3. Each new purchase uses a new random `Idempotency-Key`. A key is reused only to test a retry or a clash.
-4. For an "unknown" id, create a record, delete it, and use its id. The API never reuses ids.
+4. For an unknown event or ticket type, create one, delete it, and use its id. The API never reuses ids. For an unknown claim, use the id `999999999`, because claims cannot be deleted.
 
 Unless a row says otherwise, requests send `Content-Type: application/json` and use this data:
 
@@ -59,12 +59,13 @@ Unless a row says otherwise, requests send `Content-Type: application/json` and 
 | valid ticket type | `{"name":"Standard","price":25.50,"capacity":10}` |
 | valid buyer | `{"buyerName":"Ama Mensah","buyerEmail":"ama@example.com"}` |
 
-## What every test checks
+## What the tests check
 
 - **Status code**, exactly.
-- **Headers:** `Content-Type` is JSON when there is a body. `Location` on every 201 points at the new record, and a GET on it returns that record.
+- **Headers:** `Content-Type` is JSON when there is a body. TC-CL-01 checks that `Location` points at the new claim and that a GET on it returns the same claim.
 - **Body:** every field the contract names, by value where the value is known and by format where it is generated (ids and times).
 - **New fields are allowed.** Tiered tickets may add fields, so no test compares the whole raw payload.
+- **Simultaneous requests:** TC-CL-04 and TC-CL-05 check the status codes, and TC-CL-04 also checks that every response has the same claim id.
 - **Error body:** every 400, 404 and 409 has `timestamp`, `status`, `error`, `message` and `fields`. `fields` names each invalid field on a validation error and is empty otherwise.
 
 The response schemas in the OpenAPI spec mark no field as required, so an empty `{}` would pass a schema check. That is why the tests check each field directly.
