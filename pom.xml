@@ -99,6 +99,8 @@
             <include>**/*Test.java</include>
           </includes>
           <failIfNoTests>true</failIfNoTests>
+          <!-- Stops the run if the API hangs. A normal run takes under a minute. -->
+          <forkedProcessTimeoutInSeconds>300</forkedProcessTimeoutInSeconds>
         </configuration>
         <executions>
           <execution>

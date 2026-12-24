@@ -127,15 +127,14 @@ class ClaimCancelTest {
     String usedKey = newKey();
     Claim cancelled = Purchases.issueThenCancel(ticketType, usedKey);
 
+    String refusal =
+        "Claim %d was cancelled, use a new Idempotency-Key to claim again"
+            .formatted(cancelled.id());
     given(purchase(ticketType, usedKey))
         .body(Buyer.AMA)
         .when()
         .post(ApiPaths.CLAIMS)
         .then()
-        .spec(
-            conflict(
-                "Claim "
-                    + cancelled.id()
-                    + " was cancelled, use a new Idempotency-Key to claim again"));
+        .spec(conflict(refusal));
   }
 }
