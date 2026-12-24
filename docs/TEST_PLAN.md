@@ -1,8 +1,8 @@
-# API test plan: Frontline Tickets
+# API test plan: Frontline Tickets claims
 
 ## Purpose
 
-Prove, on every push, that the Frontline Tickets API never issues two tickets for one purchase, never sells more tickets than a ticket type holds, and keeps its existing endpoints working as described.
+Prove, on every push, that the Frontline Tickets API never issues two tickets for one purchase, never sells more tickets than a ticket type holds, and keeps its claim endpoints working as described.
 
 The API under test is [kephas-here/frontline-tickets](https://github.com/kephas-here/frontline-tickets). Its code is not changed or copied here. This plan was written against commit `277808d`.
 
@@ -17,18 +17,21 @@ TC-CL-04 and TC-CL-05 repeat both checks with 20 requests sent at the same momen
 
 ## Scope
 
-| Resource | Path | Methods |
+The three claim endpoints added in the Spring Web Fundamentals lab:
+
+| Method | Path | What it does |
 | --- | --- | --- |
-| Events | `/api/events`, `/api/events/{id}` | GET, POST, PUT, DELETE |
-| Ticket types | `/api/events/{eventId}/ticket-types`, `.../{id}` | GET, POST, PUT, DELETE |
-| Claims | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims`, `.../{claimId}` | POST, GET |
-| Cancel a claim | `.../claims/{claimId}/cancel` | POST |
+| POST | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims` | Claim one ticket |
+| GET | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims/{claimId}` | Fetch one claim |
+| POST | `/api/events/{eventId}/ticket-types/{ticketTypeId}/claims/{claimId}/cancel` | Cancel a claim and give the ticket back |
 
 Claims have no PUT or DELETE. TC-CL-22 checks that both are refused.
 
+The event and ticket type endpoints existed before the claim work and are not under test. The suite calls their POST and DELETE only to set up data.
+
 Capacity belongs to a ticket type, not to an event. In this plan, a "sold-out event" means an event whose ticket type has no tickets left.
 
-**Not covered:** load testing, behaviour after a restart (the API keeps its data in memory), more than one running copy of the API, and login (the API has none).
+**Not covered:** the event and ticket type endpoints, load testing, behaviour after a restart (the API keeps its data in memory), more than one running copy of the API, and login (the API has none).
 
 ## Tools
 
@@ -63,37 +66,6 @@ Unless a row says otherwise, requests send `Content-Type: application/json` and 
 - **Error body:** every 400, 404 and 409 has `timestamp`, `status`, `error`, `message` and `fields`. `fields` names each invalid field on a validation error and is empty otherwise.
 
 The response schemas in the OpenAPI spec mark no field as required, so an empty `{}` would pass a schema check. That is why the tests check each field directly.
-
-## Test cases: events
-
-| ID | Endpoint | Scenario | Type | Precondition | Request data | Expected result |
-| --- | --- | --- | --- | --- | --- | --- |
-| TC-EV-01 | POST `/api/events` | Add an event | Positive | None | valid event | 201, `Location`, body matches the request and has an id |
-| TC-EV-02 | GET `/api/events` | List events | Positive | Event exists | None | 200, the list contains the event |
-| TC-EV-03 | GET `/api/events/{id}` | Read an event | Positive | Event exists | None | 200, all fields match |
-| TC-EV-04 | PUT `/api/events/{id}` | Change an event | Positive | Event exists | New name, venue and time | 200 with the new values, and a later GET returns them |
-| TC-EV-05 | DELETE `/api/events/{id}` | Remove an event | Positive | Event exists | None | 204 with no body, and a later GET returns 404 |
-| TC-EV-06 | POST `/api/events` | Required values missing | Negative | None | Blank name and venue, no `startsAt` | 400, `fields` names all three |
-| TC-EV-07 | POST `/api/events` | Broken JSON | Negative | None | `{bad` | 400 `Request body is missing or not valid JSON` |
-| TC-EV-08 | GET, PUT, DELETE `/api/events/{id}` | Unknown event | Negative | Event was deleted | valid event for PUT | 404 `Event {id} not found` for each method |
-| TC-EV-09 | GET `/api/events/abc` | Id is not a number | Negative | None | None | 400 `Invalid value for 'id'` |
-| TC-EV-10 | PUT `/api/events/{id}` | Invalid change | Negative | Event exists | Blank name | 400, `fields` names `name`, and the event is unchanged |
-
-## Test cases: ticket types
-
-| ID | Endpoint | Scenario | Type | Precondition | Request data | Expected result |
-| --- | --- | --- | --- | --- | --- | --- |
-| TC-TT-01 | POST `.../ticket-types` | Add a ticket type | Positive | Event exists | valid ticket type | 201, `Location`, body matches and has the event's id |
-| TC-TT-02 | GET `.../ticket-types` | List ticket types | Positive | Event has two | None | 200, exactly those two |
-| TC-TT-03 | GET `.../ticket-types/{id}` | Read a ticket type | Positive | Ticket type exists | None | 200, all fields match |
-| TC-TT-04 | PUT `.../ticket-types/{id}` | Change a ticket type | Positive | Ticket type exists | New name, price and capacity | 200 with the new values, and a later GET returns them |
-| TC-TT-05 | DELETE `.../ticket-types/{id}` | Remove a ticket type | Positive | Ticket type exists | None | 204 with no body, and a later GET returns 404 |
-| TC-TT-06 | POST `.../ticket-types` | Lowest allowed values | Edge | Event exists | price 0, capacity 1 | 201 |
-| TC-TT-07 | POST `.../ticket-types` | Values below the limits | Negative | Event exists | Blank name, price -1, capacity 0 | 400, `fields` names all three |
-| TC-TT-08 | GET, POST `.../ticket-types` | Unknown event | Negative | Event was deleted | valid ticket type for POST | 404 `Event {id} not found` |
-| TC-TT-09 | GET, PUT, DELETE `.../ticket-types/{id}` | Unknown ticket type | Negative | Ticket type was deleted | valid ticket type for PUT | 404 `Ticket type {id} not found for event {eventId}` |
-| TC-TT-10 | GET `.../ticket-types/{id}` | Ticket type of another event | Negative | Two events, ticket type on the first | Second event's id in the path | 404 `Ticket type {id} not found for event {eventId}` |
-| TC-TT-11 | PUT `.../ticket-types/{id}` | Invalid change | Negative | Ticket type exists | capacity 0 | 400, `fields` names `capacity`, and the ticket type is unchanged |
 
 ## Test cases: claims
 
@@ -135,19 +107,15 @@ The response schemas in the OpenAPI spec mark no field as required, so an empty 
 
 Cancelling a sold-out refusal should give 409, but it is not in the list. The refusal response does not include the claim's id, so a client has no reliable way to find the record to cancel.
 
-## Where the OpenAPI spec and the API disagree
+## Where the OpenAPI spec and the claim endpoints disagree
 
 Found by calling the running API at commit `277808d`. The spec served by the API is the same as its saved copy.
 
 | Spec says | API does | What the tests expect |
 | --- | --- | --- |
-| Adding an event or ticket type returns 200 | Returns 201 with `Location` | 201 |
-| Deleting an event or ticket type returns 200 | Returns 204 with no body | 204 |
-| Event and ticket type endpoints list no error responses | They return 400 and 404 with the `ApiError` body | 400 and 404 with that body |
 | `cancelledAt` is always a string | It is null until the claim is cancelled | null, then a date and time |
-| `startsAt` is a `date-time`, which needs a time zone | It has none, for example `2027-05-01T18:00:00` | The value that was sent |
 
-In each case the API's behaviour is reasonable and the spec is incomplete, so the tests follow the behaviour. These are reported as documentation defects for the API team, not fixed here.
+The API's behaviour is reasonable and the spec is incomplete, so the tests follow the behaviour. This is reported as a documentation defect for the API team, not fixed here.
 
 ## Pass and fail
 
