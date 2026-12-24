@@ -1,0 +1,14 @@
+# Build and report output
+target/
+allure-results/
+allure-report/
+
+# API checked out next to the tests by the pipeline
+/api/
+
+# Local settings and secrets
+.env
+.idea/
+*.iml
+.vscode/
+.allure/
