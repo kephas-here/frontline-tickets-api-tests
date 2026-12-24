@@ -1,0 +1,1076 @@
+{
+  "info": {
+    "name": "Frontline Tickets claims",
+    "description": "Explores the endpoints in docs/TEST_PLAN.md by hand. Run the folders in order: the set-up requests save the ids that later requests use, and the last request removes the test event.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Set up",
+      "description": "Puts one ticket on sale for a new event.",
+      "item": [
+        {
+          "name": "Create an event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"eventId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ]
+            },
+            "description": "Saves eventId for the later requests.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Night\",\n  \"venue\": \"Accra Arena\",\n  \"startsAt\": \"2027-05-01T18:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create a ticket type with one ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Body is the ticket type\", () => {",
+                  "  const ticketType = pm.response.json();",
+                  "  pm.expect(ticketType.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(ticketType.name).to.eql(\"Standard\");",
+                  "  pm.expect(ticketType.price).to.eql(25.5);",
+                  "  pm.expect(ticketType.capacity).to.eql(1);",
+                  "});",
+                  "pm.collectionVariables.set(\"ticketTypeId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types"
+              ]
+            },
+            "description": "Saves ticketTypeId for the later requests.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Standard\",\n  \"price\": 25.5,\n  \"capacity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Claims",
+      "description": "Claims the only ticket, then tries to break the rules.",
+      "item": [
+        {
+          "name": "Claim the ticket",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"claimKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Body is the claim\", () => {",
+                  "  const claim = pm.response.json();",
+                  "  pm.expect(claim.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(claim.ticketTypeId).to.eql(pm.collectionVariables.get(\"ticketTypeId\"));",
+                  "  pm.expect(claim.buyerName).to.eql(\"Ama Mensah\");",
+                  "  pm.expect(claim.buyerEmail).to.eql(\"ama@example.com\");",
+                  "  pm.expect(claim.outcome).to.eql(\"ISSUED\");",
+                  "  pm.expect(claim.createdAt).to.be.a(\"string\");",
+                  "  pm.expect(claim.cancelledAt).to.be.null;",
+                  "});",
+                  "pm.collectionVariables.set(\"claimId\", pm.response.json().id);",
+                  "pm.test(\"Location points at the claim\", () => {",
+                  "  const path = `/api/events/${pm.collectionVariables.get(\"eventId\")}/ticket-types/${pm.collectionVariables.get(\"ticketTypeId\")}/claims/${pm.collectionVariables.get(\"claimId\")}`;",
+                  "  pm.expect(pm.response.headers.get(\"Location\").endsWith(path)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{claimKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-01. Creates a new Idempotency-Key and saves claimId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Ama Mensah\",\n  \"buyerEmail\": \"ama@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Retry with the same key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Body is the claim\", () => {",
+                  "  const claim = pm.response.json();",
+                  "  pm.expect(claim.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(claim.ticketTypeId).to.eql(pm.collectionVariables.get(\"ticketTypeId\"));",
+                  "  pm.expect(claim.buyerName).to.eql(\"Ama Mensah\");",
+                  "  pm.expect(claim.buyerEmail).to.eql(\"ama@example.com\");",
+                  "  pm.expect(claim.outcome).to.eql(\"ISSUED\");",
+                  "  pm.expect(claim.createdAt).to.be.a(\"string\");",
+                  "  pm.expect(claim.cancelledAt).to.be.null;",
+                  "});",
+                  "pm.test(\"It is the original claim\", () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"claimId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{claimKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-06. The only ticket is taken, but a retry still returns the original claim.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Ama Mensah\",\n  \"buyerEmail\": \"ama@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Claim when sold out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(409);",
+                  "  pm.expect(error.error).to.eql(\"Conflict\");",
+                  "  pm.expect(error.message).to.eql(`Ticket type ${pm.collectionVariables.get(\"ticketTypeId\")} is sold out`);",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-03.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Kofi Boateng\",\n  \"buyerEmail\": \"kofi@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reuse the key for another buyer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(409);",
+                  "  pm.expect(error.error).to.eql(\"Conflict\");",
+                  "  pm.expect(error.message).to.eql(\"This Idempotency-Key was already used with a different request\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{claimKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-08.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Kofi Boateng\",\n  \"buyerEmail\": \"kofi@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Claim without a key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(400);",
+                  "  pm.expect(error.error).to.eql(\"Bad Request\");",
+                  "  pm.expect(error.message).to.eql(\"Missing required header: Idempotency-Key\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-10.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Ama Mensah\",\n  \"buyerEmail\": \"ama@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Claim with an invalid buyer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(400);",
+                  "  pm.expect(error.error).to.eql(\"Bad Request\");",
+                  "  pm.expect(error.message).to.eql(\"Invalid request\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.have.all.keys(\"buyerName\", \"buyerEmail\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-13.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"\",\n  \"buyerEmail\": \"nope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Claim for an unknown event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(404);",
+                  "  pm.expect(error.error).to.eql(\"Not Found\");",
+                  "  pm.expect(error.message).to.eql(\"Event 999999999 not found\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/999999999/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "999999999",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CL-15.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Ama Mensah\",\n  \"buyerEmail\": \"ama@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch the claim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Body is the claim\", () => {",
+                  "  const claim = pm.response.json();",
+                  "  pm.expect(claim.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(claim.ticketTypeId).to.eql(pm.collectionVariables.get(\"ticketTypeId\"));",
+                  "  pm.expect(claim.buyerName).to.eql(\"Ama Mensah\");",
+                  "  pm.expect(claim.buyerEmail).to.eql(\"ama@example.com\");",
+                  "  pm.expect(claim.outcome).to.eql(\"ISSUED\");",
+                  "  pm.expect(claim.createdAt).to.be.a(\"string\");",
+                  "  pm.expect(claim.cancelledAt).to.be.null;",
+                  "});",
+                  "pm.test(\"It is the original claim\", () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"claimId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims/{{claimId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims",
+                "{{claimId}}"
+              ]
+            },
+            "description": "TC-CL-17."
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch an unknown claim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(404);",
+                  "  pm.expect(error.error).to.eql(\"Not Found\");",
+                  "  pm.expect(error.message).to.eql(\"Claim 999999999 not found\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims",
+                "999999999"
+              ]
+            },
+            "description": "TC-CL-18."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel with another person's email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(404);",
+                  "  pm.expect(error.error).to.eql(\"Not Found\");",
+                  "  pm.expect(error.message).to.eql(`Claim ${pm.collectionVariables.get(\"claimId\")} not found`);",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims/{{claimId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims",
+                "{{claimId}}",
+                "cancel"
+              ]
+            },
+            "description": "TC-CA-03.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerEmail\": \"kofi@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel the claim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Body is the claim\", () => {",
+                  "  const claim = pm.response.json();",
+                  "  pm.expect(claim.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(claim.ticketTypeId).to.eql(pm.collectionVariables.get(\"ticketTypeId\"));",
+                  "  pm.expect(claim.buyerName).to.eql(\"Ama Mensah\");",
+                  "  pm.expect(claim.buyerEmail).to.eql(\"ama@example.com\");",
+                  "  pm.expect(claim.outcome).to.eql(\"CANCELLED\");",
+                  "  pm.expect(claim.createdAt).to.be.a(\"string\");",
+                  "  pm.expect(claim.cancelledAt).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"It is the original claim\", () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"claimId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims/{{claimId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims",
+                "{{claimId}}",
+                "cancel"
+              ]
+            },
+            "description": "TC-CA-01. The ticket goes back on sale.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerEmail\": \"ama@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Claim the returned ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Body is the claim\", () => {",
+                  "  const claim = pm.response.json();",
+                  "  pm.expect(claim.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(claim.ticketTypeId).to.eql(pm.collectionVariables.get(\"ticketTypeId\"));",
+                  "  pm.expect(claim.buyerName).to.eql(\"Kofi Boateng\");",
+                  "  pm.expect(claim.buyerEmail).to.eql(\"kofi@example.com\");",
+                  "  pm.expect(claim.outcome).to.eql(\"ISSUED\");",
+                  "  pm.expect(claim.createdAt).to.be.a(\"string\");",
+                  "  pm.expect(claim.cancelledAt).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}",
+                "claims"
+              ]
+            },
+            "description": "TC-CA-01. Shows that cancelling gave the ticket back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buyerName\": \"Kofi Boateng\",\n  \"buyerEmail\": \"kofi@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Ticket types",
+      "description": "Changes and removes the ticket type.",
+      "item": [
+        {
+          "name": "Change the ticket type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Body is the ticket type\", () => {",
+                  "  const ticketType = pm.response.json();",
+                  "  pm.expect(ticketType.eventId).to.eql(pm.collectionVariables.get(\"eventId\"));",
+                  "  pm.expect(ticketType.name).to.eql(\"VIP\");",
+                  "  pm.expect(ticketType.price).to.eql(40);",
+                  "  pm.expect(ticketType.capacity).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "TC-TT-01.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"VIP\",\n  \"price\": 40,\n  \"capacity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change it to invalid values",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(400);",
+                  "  pm.expect(error.error).to.eql(\"Bad Request\");",
+                  "  pm.expect(error.message).to.eql(\"Invalid request\");",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.have.all.keys(\"name\", \"price\", \"capacity\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "TC-TT-03.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" \",\n  \"price\": -1,\n  \"capacity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove the ticket type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Body is empty\", () => pm.expect(pm.response.text()).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "TC-TT-05."
+          },
+          "response": []
+        },
+        {
+          "name": "Remove it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error body explains the refusal\", () => {",
+                  "  const error = pm.response.json();",
+                  "  pm.expect(error.status).to.eql(404);",
+                  "  pm.expect(error.error).to.eql(\"Not Found\");",
+                  "  pm.expect(error.message).to.eql(`Ticket type ${pm.collectionVariables.get(\"ticketTypeId\")} not found for event ${pm.collectionVariables.get(\"eventId\")}`);",
+                  "  pm.expect(error.timestamp).to.be.a(\"string\");",
+                  "  pm.expect(error.fields).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "TC-TT-06."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Clean up",
+      "description": "Removes the test event.",
+      "item": [
+        {
+          "name": "Remove the event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Leaves the API without the test event."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "ticketTypeId",
+      "value": ""
+    },
+    {
+      "key": "claimId",
+      "value": ""
+    },
+    {
+      "key": "claimKey",
+      "value": ""
+    }
+  ]
+}
