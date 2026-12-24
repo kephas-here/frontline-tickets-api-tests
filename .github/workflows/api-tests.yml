@@ -56,3 +56,33 @@ jobs:
           name: api-test-results
           path: results
           if-no-files-found: error
+
+      - name: Prepare the report for GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        run: |
+          mkdir -p site
+          cp results/allure-report.html site/index.html
+
+      - name: Upload the report for GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  # Runs even when tests fail, because that is when the report matters most.
+  publish-report:
+    needs: api-tests
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the report
+        id: deployment
+        uses: actions/deploy-pages@v5
