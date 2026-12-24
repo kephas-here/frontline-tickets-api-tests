@@ -1,0 +1,58 @@
+name: API tests
+
+on:
+  push:
+  # The API lives in another repository, so a nightly run catches changes made there.
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the tests
+        uses: actions/checkout@v7
+
+      - name: Check out the API
+        uses: actions/checkout@v7
+        with:
+          repository: kephas-here/frontline-tickets
+          ref: main
+          path: api
+
+      - name: Build the API and test images
+        run: docker compose build
+
+      - name: Run the tests against the API
+        run: docker compose up --no-build --exit-code-from tests
+
+      - name: Copy the results out of the containers
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results
+          docker compose cp tests:/suite/target/allure-report/index.html results/allure-report.html
+          docker compose cp tests:/suite/target/failsafe-reports results/failsafe-reports
+          docker compose logs --no-color api > results/api.log
+
+      - name: Write the run summary
+        if: ${{ !cancelled() }}
+        run: |
+          count() { sed -n "s:.*<$1>\([0-9]*\)</$1>.*:\1:p" results/failsafe-reports/failsafe-summary.xml; }
+          {
+            echo "| Tests run | Failures | Errors | Skipped | API commit |"
+            echo "| --- | --- | --- | --- | --- |"
+            echo "| $(count completed) | $(count failures) | $(count errors) | $(count skipped) | $(git -C api rev-parse --short HEAD) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-results
+          path: results
+          if-no-files-found: error
