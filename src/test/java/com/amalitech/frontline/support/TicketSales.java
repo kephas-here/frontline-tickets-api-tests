@@ -1,18 +1,15 @@
 package com.amalitech.frontline.support;
 
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 /** Puts tickets on sale for one test, each under a new event, and removes the events afterwards. */
 public final class TicketSales implements AfterEachCallback {
-
-  private static final Map<String, String> EVENT =
-      Map.of("name", "QA Night", "venue", "Accra Arena", "startsAt", "2027-05-01T18:00:00");
 
   private final List<Long> eventIds = new ArrayList<>();
 
@@ -41,16 +38,19 @@ public final class TicketSales implements AfterEachCallback {
     return ticketType;
   }
 
+  /**
+   * Tries every delete even if one fails, then reports all failures. JUnit attaches them to the
+   * test's own failure, so they never hide it.
+   */
   @Override
   public void afterEach(ExtensionContext context) {
-    eventIds.forEach(TicketSales::deleteEvent);
-    eventIds.clear();
+    assertAll("Removing test events", eventIds.stream().map(id -> () -> deleteEvent(id)));
   }
 
   private long createEvent() {
     long eventId =
         given(ApiRequests.json())
-            .body(EVENT)
+            .body(EventRequest.QA_NIGHT)
             .when()
             .post(ApiPaths.EVENTS)
             .then()
