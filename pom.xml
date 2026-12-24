@@ -18,6 +18,8 @@
     <allure.version>3.2.0</allure.version>
     <allure-report.version>2.46.2</allure-report.version>
     <slf4j.version>2.0.20</slf4j.version>
+    <resources-plugin.version>3.4.0</resources-plugin.version>
+    <jar-plugin.version>3.5.0</jar-plugin.version>
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
     <surefire-plugin.version>3.7.0</surefire-plugin.version>
     <allure-plugin.version>3.2.1</allure-plugin.version>
@@ -75,6 +77,16 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>${resources-plugin.version}</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>${jar-plugin.version}</version>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
