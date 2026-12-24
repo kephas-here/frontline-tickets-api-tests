@@ -96,8 +96,8 @@ class ClaimCancelTest {
         .spec(issuedClaim(ticketType, Buyer.AMA));
   }
 
-  @ParameterizedTest(name = "Cancelling with the email {0} is refused")
-  @DisplayName("TC-CA-04:")
+  @ParameterizedTest(name = "(email {0})")
+  @DisplayName("TC-CA-04: Cancelling with an invalid email is refused")
   @NullAndEmptySource
   @ValueSource(strings = "nope")
   void invalidEmailIsRefused(String invalidEmail) {

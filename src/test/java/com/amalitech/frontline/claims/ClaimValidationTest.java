@@ -78,8 +78,8 @@ class ClaimValidationTest {
         .spec(badRequest("Idempotency-Key must be at most 255 characters"));
   }
 
-  @ParameterizedTest(name = "A buyer with {0} is refused")
-  @DisplayName("TC-CL-13:")
+  @ParameterizedTest(name = "({0})")
+  @DisplayName("TC-CL-13: An invalid buyer is refused")
   @MethodSource("invalidBuyers")
   void invalidBuyerIsRefused(Buyer invalidBuyer, String[] refusedFields) {
     TicketType ticketType = ticketSales.open(10);
@@ -134,11 +134,11 @@ class ClaimValidationTest {
     String[] emailOnly = {"buyerEmail"};
     String[] nameAndEmail = {"buyerName", "buyerEmail"};
     return Stream.of(
-        arguments(named("a blank name", new Buyer("", email)), nameOnly),
-        arguments(named("a null name", new Buyer(null, email)), nameOnly),
-        arguments(named("a blank email", new Buyer(name, "")), emailOnly),
-        arguments(named("a null email", new Buyer(name, null)), emailOnly),
-        arguments(named("a badly formed email", new Buyer(name, "nope")), emailOnly),
+        arguments(named("blank name", new Buyer("", email)), nameOnly),
+        arguments(named("null name", new Buyer(null, email)), nameOnly),
+        arguments(named("blank email", new Buyer(name, "")), emailOnly),
+        arguments(named("null email", new Buyer(name, null)), emailOnly),
+        arguments(named("badly formed email", new Buyer(name, "nope")), emailOnly),
         arguments(named("two invalid fields", new Buyer("", "nope")), nameAndEmail));
   }
 
