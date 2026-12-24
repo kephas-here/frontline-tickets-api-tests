@@ -77,7 +77,7 @@ The response schemas in the OpenAPI spec mark no field as required, so an empty 
 | TC-CL-02 | POST `.../claims` | **Retry does not use a second ticket** | Edge | Capacity 2 | Keys A, A, B, C | 201, then 200 with the same claim, then 201, then 409 |
 | TC-CL-03 | POST `.../claims` | **Sold out** | Negative | Capacity 1, one claim issued | valid buyer, new key | 409 `Ticket type {id} is sold out` |
 | TC-CL-04 | POST `.../claims` | 20 retries at once | Edge | Capacity 20 | The same key 20 times | One 201 and nineteen 200, all with the same claim id |
-| TC-CL-05 | POST `.../claims` | 20 buyers, one ticket | Edge | Capacity 1 | 20 different keys | One 201 and nineteen 409 |
+| TC-CL-05 | POST `.../claims` | 20 buyers, one ticket | Edge | Capacity 1 | 20 different keys, repeated 30 times on a new ticket type each time | One 201 and nineteen 409 every time |
 | TC-CL-06 | POST `.../claims` | Retry after selling out | Edge | Capacity 1, claimed with key A | Key A again | 200 with the original claim |
 | TC-CL-07 | POST `.../claims` | Retry with the email in capitals | Edge | Claimed with key A | Key A, `AMA@example.com` | 200 with the original claim |
 | TC-CL-08 | POST `.../claims` | Key reused by another buyer | Negative | Claimed with key A | Key A, different buyer | 409 `This Idempotency-Key was already used with a different request` |

@@ -33,6 +33,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ClaimConcurrencyTest {
 
   private static final int REQUEST_COUNT = 20;
+  // One round can miss a race: with the API lock removed, about 1 round in 6 oversold.
+  private static final int ROUND_COUNT = 30;
 
   @RegisterExtension final TicketSales ticketSales = new TicketSales();
 
@@ -53,12 +55,15 @@ class ClaimConcurrencyTest {
   @Test
   @DisplayName("TC-CL-05: Twenty buyers at once cannot oversell the last ticket")
   void simultaneousBuyersCannotOversellLastTicket() throws Exception {
-    TicketType ticketType = ticketSales.open(1);
-    List<String> keys = Stream.generate(ApiRequests::newKey).limit(REQUEST_COUNT).toList();
+    for (int round = 1; round <= ROUND_COUNT; round++) {
+      TicketType ticketType = ticketSales.open(1);
+      List<String> keys = Stream.generate(ApiRequests::newKey).limit(REQUEST_COUNT).toList();
 
-    List<Response> responses = claimAtOnce(ticketType, keys);
+      List<Response> responses = claimAtOnce(ticketType, keys);
 
-    assertEquals(Map.of(201, 1L, 409, REQUEST_COUNT - 1L), countByStatus(responses));
+      assertEquals(
+          Map.of(201, 1L, 409, REQUEST_COUNT - 1L), countByStatus(responses), "Round " + round);
+    }
   }
 
   /** Holds every request at a latch so they are released together. */
