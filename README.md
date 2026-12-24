@@ -96,7 +96,7 @@ Steps 4 to 6 also happen when tests fail.
 
 ## Do the tests catch real faults?
 
-To check, I ran the suite against three copies of the API, each with one fault added.
+To check, I ran the suite against three copies of the API, each with one fault added. [docs/RATIONALE.md](docs/RATIONALE.md#checking-the-tests-with-broken-copies-of-the-api) shows the exact changes, so the check can be repeated.
 
 | Fault added to the API | Result |
 | --- | --- |
@@ -114,6 +114,7 @@ docker/api.Dockerfile             builds the API image from its own repository
 docker-compose.yml                starts the API, then runs the tests against it
 Dockerfile                        packages the test suite
 docs/TEST_PLAN.md                 scope, test cases and expected results
+docs/RATIONALE.md                 the reasons behind the design
 pom.xml                           pinned library and plugin versions
 src/test/java/com/amalitech/frontline/
   claims/                         claiming, retrying, selling out, fetching and cancelling
@@ -121,6 +122,11 @@ src/test/java/com/amalitech/frontline/
   support/                        requests, expected responses and test data
 src/test/resources/               Allure and logging settings
 ```
+
+## Documentation
+
+- [docs/TEST_PLAN.md](docs/TEST_PLAN.md): scope, test cases and expected results
+- [docs/RATIONALE.md](docs/RATIONALE.md): why the suite is built this way, and the exact faults used to check it
 
 ## Limits
 
