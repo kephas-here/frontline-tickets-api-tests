@@ -128,6 +128,7 @@ docs/TEST_PLAN.md                 scope, test cases and expected results
 docs/RATIONALE.md                 the reasons behind the design
 postman/                          Postman collection and local environment
 pom.xml                           pinned library and plugin versions
+sample-report/                    a sample Allure report from the pipeline
 src/test/java/com/amalitech/frontline/
   claims/                         claiming, retrying, selling out, fetching and cancelling
   tickettypes/                    changing and removing a ticket type
@@ -139,6 +140,7 @@ src/test/resources/               Allure and logging settings
 
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md): scope, test cases and expected results
 - [docs/RATIONALE.md](docs/RATIONALE.md): why the suite is built this way, and the exact faults used to check it
+- [sample-report/allure-report.html](sample-report/allure-report.html): a sample Allure report from [pipeline run 51550428147](https://github.com/kephas-here/frontline-tickets-api-tests/actions/runs/51550428147) at commit `1cd3c3f`, with all 42 tests passing. Download it and open it in a browser, because GitHub shows only its source
 
 ## Limits
 
