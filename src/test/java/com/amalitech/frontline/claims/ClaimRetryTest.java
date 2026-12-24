@@ -115,7 +115,7 @@ class ClaimRetryTest {
         .post(ApiPaths.CLAIMS)
         .then()
         .statusCode(200)
-        .spec(issuedClaim(ticketType, Buyer.AMA))
+        .spec(issuedClaim(ticketType, buyer.asStored()))
         .extract()
         .as(Claim.class);
   }
