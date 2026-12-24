@@ -1,0 +1,4 @@
+# The test image needs only the build file and the tests.
+*
+!pom.xml
+!src
